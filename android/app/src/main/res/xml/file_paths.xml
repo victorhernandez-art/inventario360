@@ -1,0 +1,6 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Solo carpetas privadas de la app (la cámara guarda aquí la foto temporal). -->
+    <external-files-path name="camera_images" path="." />
+    <cache-path name="my_cache_images" path="." />
+</paths>

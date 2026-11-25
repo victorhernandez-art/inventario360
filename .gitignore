@@ -1,0 +1,16 @@
+﻿node_modules
+dist
+android/.gradle
+android/.kotlin
+android/build
+android/app/build
+android/local.properties
+android/capacitor-cordova-android-plugins
+android/app/src/main/assets/public
+*.log
+.vscode
+.idea
+
+android/keystore.properties
+*.jks
+*.keystore

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">INVENTARIO 360</string>
+    <string name="title_activity_main">INVENTARIO 360</string>
+    <string name="package_name">mx.soluciondigital360.inventario360</string>
+    <string name="custom_url_scheme">mx.soluciondigital360.inventario360</string>
+</resources>
