@@ -31,7 +31,7 @@ Enlaza siempre a la última versión:
 `https://github.com/victorhernandez-art/inventario360/releases/latest`
 
 ## Notas
-- La app comprueba actualizaciones como máximo cada 6 horas y solo con internet.
+- La app comprueba actualizaciones cada 10 minutos al abrirla o volver a ella, solo si hay internet (y en cualquier momento desde *Más → Acerca de → Buscar actualizaciones*).
 - Siempre firma con la misma llave, o Android rechazará la actualización.
 - Los datos del usuario se conservan al actualizar.
 

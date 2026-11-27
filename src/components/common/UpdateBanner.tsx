@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Download, X } from 'lucide-react';
 import { APP_VERSION, UPDATE_REPO } from '../../appInfo';
@@ -8,26 +9,37 @@ import { Button } from './Button';
 
 const LAST_CHECK = 'i360.update.lastCheck';
 const DISMISSED = 'i360.update.dismissed';
-const EVERY_MS = 6 * 60 * 60 * 1000;
+const EVERY_MS = 10 * 60 * 1000;
 
 export function updatesConfigured(): boolean {
   return /^[\w.-]+\/[\w.-]+$/.test(UPDATE_REPO) && !UPDATE_REPO.startsWith('TU_USUARIO');
 }
 
-/** Al abrir la app (en el teléfono) avisa si hay un release más nuevo en GitHub. Nunca bloquea el uso. */
+/** Al abrir o reanudar la app (en el teléfono) avisa si hay un release más nuevo en GitHub. Nunca bloquea el uso. */
 export function UpdateBanner() {
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform() || !updatesConfigured()) return;
-    const last = Number(localStorage.getItem(LAST_CHECK) ?? 0);
-    if (Date.now() - last < EVERY_MS) return;
-    checkForUpdate(UPDATE_REPO, APP_VERSION)
-      .then((u) => {
-        localStorage.setItem(LAST_CHECK, String(Date.now()));
-        if (u && localStorage.getItem(DISMISSED) !== u.version) setUpdate(u);
-      })
-      .catch(() => undefined); // sin internet: se ignora en silencio
+
+    const runCheck = () => {
+      const last = Number(localStorage.getItem(LAST_CHECK) ?? 0);
+      if (Date.now() - last < EVERY_MS) return;
+      checkForUpdate(UPDATE_REPO, APP_VERSION)
+        .then((u) => {
+          localStorage.setItem(LAST_CHECK, String(Date.now()));
+          if (u && localStorage.getItem(DISMISSED) !== u.version) setUpdate(u);
+        })
+        .catch(() => undefined); // sin internet: se ignora en silencio
+    };
+
+    runCheck();
+    const handle = CapApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) runCheck();
+    });
+    return () => {
+      void handle.then((h) => h.remove());
+    };
   }, []);
 
   if (!update) return null;
