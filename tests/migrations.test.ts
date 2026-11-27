@@ -14,7 +14,7 @@ describe('migraciones', () => {
   it('crea el esquema y es idempotente', async () => {
     const db = await createTestDb();
     const { runMigrations } = await import('../src/services/database/migrations');
-    expect(await runMigrations(db)).toBe(3);
+    expect(await runMigrations(db)).toBe(4);
     const tables = await db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table'");
     const names = tables.map((t) => t.name);
     for (const t of ['businesses', 'categories', 'products', 'product_barcodes', 'sales', 'sale_details', 'sale_payments', 'inventory_movements', 'app_settings', 'customers', 'credit_sales', 'customer_payments', 'schema_migrations']) {
@@ -30,10 +30,15 @@ describe('migraciones', () => {
     const { runMigrations: run } = await import('../src/services/database/migrations');
     const db = createDatabase(createNodeDriver());
     expect(await run(db, [MIGRATIONS[0]])).toBe(1);
-    const b = await createBusiness(db, { name: 'Negocio con historial' });
-    expect(await run(db)).toBe(3);
-    const row = await db.get<{ name: string }>('SELECT name FROM businesses WHERE id = ?', [b.id]);
-    expect(row?.name).toBe('Negocio con historial');
+    const id = 'biz-v1-test';
+    const now = new Date().toISOString();
+    await db.run(
+      "INSERT INTO businesses (id, name, currency, status, is_demo, last_folio, created_at, updated_at) VALUES (?, ?, 'MXN', 'active', 0, 0, ?, ?)",
+      [id, 'Negocio con historial', now, now],
+    );
+    expect(await run(db)).toBe(4);
+    const row = await db.get<{ name: string; bank_name: string | null }>('SELECT name, bank_name FROM businesses WHERE id = ?', [id]);
+    expect(row).toEqual({ name: 'Negocio con historial', bank_name: null });
     expect((await db.all("SELECT name FROM sqlite_master WHERE name IN ('customers','credit_sales','customer_payments')")).length).toBe(3);
   });
   it('crea un negocio', async () => {

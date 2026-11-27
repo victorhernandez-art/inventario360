@@ -36,7 +36,7 @@ describe('respaldos', () => {
     expect(backup.fileName).toMatch(/^INVENTARIO360-respaldo-\d{8}-\d{6}\.i360bak$/);
     const entries = unzipSync(backup.bytes);
     expect(Object.keys(entries).sort()).toEqual(['database.json', 'manifest.json', 'media/products/foto.jpg']);
-    expect(backup.manifest).toMatchObject({ format: 'INVENTARIO360-BACKUP', formatVersion: 1, schemaVersion: 3 });
+    expect(backup.manifest).toMatchObject({ format: 'INVENTARIO360-BACKUP', formatVersion: 1, schemaVersion: 4 });
     expect(backup.manifest.tables.businesses).toBe(2);
     expect(backup.manifest.tables.sales).toBe(1);
   });

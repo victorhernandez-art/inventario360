@@ -86,6 +86,14 @@ export default function SaleDetail() {
           <div className="t-name">{m.businessName}</div>
           {m.address && <div className="t-meta-sub">{m.address}</div>}
           {m.phone && <div className="t-meta-sub">Tel. {m.phone}</div>}
+          {m.bank && (
+            <div className="t-bank-box">
+              <div className="t-bank-title">Datos para transferencia</div>
+              {m.bank.name && <div>Banco: <strong>{m.bank.name}</strong></div>}
+              {m.bank.account && <div className="t-num">Cuenta/Tarjeta: <strong>{m.bank.account}</strong></div>}
+              {m.bank.holder && <div>Titular: <strong>{m.bank.holder}</strong></div>}
+            </div>
+          )}
         </div>
         <div className="t-meta-box">
           <div>

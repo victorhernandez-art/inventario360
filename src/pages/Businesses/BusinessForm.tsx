@@ -21,6 +21,9 @@ export default function BusinessForm() {
   const [owner, setOwner] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [bankName, setBankName] = useState('');
+  const [bankAccount, setBankAccount] = useState('');
+  const [bankHolder, setBankHolder] = useState('');
   const [currency, setCurrency] = useState('MXN');
   const [logo, setLogo] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -38,6 +41,9 @@ export default function BusinessForm() {
         setOwner(b.owner ?? '');
         setPhone(b.phone ?? '');
         setAddress(b.address ?? '');
+        setBankName(b.bank_name ?? '');
+        setBankAccount(b.bank_account ?? '');
+        setBankHolder(b.bank_holder ?? '');
         setCurrency(b.currency);
         setLogo(b.logo_path);
         originalLogo.current = b.logo_path;
@@ -73,14 +79,25 @@ export default function BusinessForm() {
     if (!name.trim()) return setNameError('Escribe el nombre del negocio.');
     setSaving(true);
     try {
+      const payload = {
+        name,
+        owner,
+        phone,
+        address,
+        bank_name: bankName,
+        bank_account: bankAccount,
+        bank_holder: bankHolder,
+        currency,
+        logo_path: logo,
+      };
       if (editing) {
-        await updateBusiness(db, id!, { name, owner, phone, address, currency, logo_path: logo });
+        await updateBusiness(db, id!, payload);
         if (originalLogo.current && originalLogo.current !== logo) {
           await deleteMedia(files, originalLogo.current);
           forgetDisplayUrl(originalLogo.current);
         }
       } else {
-        const b = await createBusiness(db, { name, owner, phone, address, currency, logo_path: logo });
+        const b = await createBusiness(db, payload);
         await setActiveBusinessId(db, b.id);
       }
       saved.current = true;
@@ -115,6 +132,13 @@ export default function BusinessForm() {
         <TextField label="Teléfono" value={phone} onChange={setPhone} inputMode="tel" maxLength={25} />
         <TextField label="Dirección" value={address} onChange={setAddress} maxLength={200} />
         <SelectField label="Moneda" value={currency} onChange={setCurrency} options={CURRENCIES.map((c) => ({ value: c, label: c === 'MXN' ? 'MXN - Peso mexicano' : c }))} />
+      </div>
+      <div className="card">
+        <h2>Datos para transferencia (opcional)</h2>
+        <p className="muted small" style={{ marginBottom: 10 }}>Se muestran en el ticket y estado de cuenta debajo del teléfono para facilitar pagos por transferencia.</p>
+        <TextField label="Banco" value={bankName} onChange={setBankName} maxLength={60} placeholder="Ej. BBVA, Banco Azteca, BanCoppel" />
+        <TextField label="Número de cuenta, tarjeta o CLABE" value={bankAccount} onChange={setBankAccount} maxLength={40} placeholder="Ej. 4152 3138 0000 1234" />
+        <TextField label="Nombre del titular" value={bankHolder} onChange={setBankHolder} maxLength={80} placeholder="Ej. María Pérez López" />
       </div>
       <Button block loading={saving} onClick={save}>{editing ? 'Guardar cambios' : 'Crear negocio'}</Button>
     </>

@@ -33,6 +33,9 @@ function clean(input: BusinessInput) {
     owner: optionalText(input.owner, 'El propietario', 80),
     phone: optionalText(input.phone, 'El teléfono', 25),
     address: optionalText(input.address, 'La dirección', 200),
+    bank_name: optionalText(input.bank_name, 'El banco', 60),
+    bank_account: optionalText(input.bank_account, 'El número de cuenta o tarjeta', 40),
+    bank_holder: optionalText(input.bank_holder, 'El titular de la cuenta', 80),
     currency,
   };
 }
@@ -46,9 +49,23 @@ export async function createBusiness(
   const id = opts.id ?? uuid();
   const now = nowIso();
   await db.run(
-    `INSERT INTO businesses (id, name, owner, phone, address, logo_path, currency, status, is_demo, last_folio, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, 0, ?, ?)`,
-    [id, data.name, data.owner, data.phone, data.address, input.logo_path ?? null, data.currency, opts.isDemo ? 1 : 0, now, now],
+    `INSERT INTO businesses (id, name, owner, phone, address, bank_name, bank_account, bank_holder, logo_path, currency, status, is_demo, last_folio, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, 0, ?, ?)`,
+    [
+      id,
+      data.name,
+      data.owner,
+      data.phone,
+      data.address,
+      data.bank_name,
+      data.bank_account,
+      data.bank_holder,
+      input.logo_path ?? null,
+      data.currency,
+      opts.isDemo ? 1 : 0,
+      now,
+      now,
+    ],
   );
   return getBusiness(db, id);
 }
@@ -59,13 +76,13 @@ export async function updateBusiness(db: SqlExecutor, id: string, input: Busines
   const logo = input.logo_path === undefined ? undefined : input.logo_path;
   if (logo === undefined) {
     await db.run(
-      'UPDATE businesses SET name = ?, owner = ?, phone = ?, address = ?, currency = ?, updated_at = ? WHERE id = ?',
-      [data.name, data.owner, data.phone, data.address, data.currency, nowIso(), id],
+      'UPDATE businesses SET name = ?, owner = ?, phone = ?, address = ?, bank_name = ?, bank_account = ?, bank_holder = ?, currency = ?, updated_at = ? WHERE id = ?',
+      [data.name, data.owner, data.phone, data.address, data.bank_name, data.bank_account, data.bank_holder, data.currency, nowIso(), id],
     );
   } else {
     await db.run(
-      'UPDATE businesses SET name = ?, owner = ?, phone = ?, address = ?, currency = ?, logo_path = ?, updated_at = ? WHERE id = ?',
-      [data.name, data.owner, data.phone, data.address, data.currency, logo, nowIso(), id],
+      'UPDATE businesses SET name = ?, owner = ?, phone = ?, address = ?, bank_name = ?, bank_account = ?, bank_holder = ?, currency = ?, logo_path = ?, updated_at = ? WHERE id = ?',
+      [data.name, data.owner, data.phone, data.address, data.bank_name, data.bank_account, data.bank_holder, data.currency, logo, nowIso(), id],
     );
   }
   return getBusiness(db, id);

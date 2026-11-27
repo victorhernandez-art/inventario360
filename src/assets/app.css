@@ -1651,3 +1651,22 @@ body.scanner-active .app-shell > *:not(.scanner-overlay) {
   color: var(--muted);
   margin-top: 1px;
 }
+.ticket .t-bank-box {
+  background: #f8fafc;
+  border: 1px solid #dbe4f3;
+  border-radius: 12px;
+  padding: 8px 10px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: #334155;
+  line-height: 1.4;
+}
+
+.ticket .t-bank-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--blue);
+  margin-bottom: 2px;
+}

@@ -18,6 +18,7 @@ export interface TicketModel {
   businessName: string;
   phone: string | null;
   address: string | null;
+  bank: { name: string | null; account: string | null; holder: string | null } | null;
   showLogo: boolean;
   folio: string;
   dateTime: string;
@@ -42,10 +43,14 @@ export function buildTicketModel(business: Business, settings: BusinessSettings,
   const { sale, details } = data;
   const cur = business.currency;
   const isCash = data.payments.some((p) => p.payment_method === 'cash');
+  const hasBank = !!(business.bank_name || business.bank_account || business.bank_holder);
   return {
     businessName: business.name,
     phone: settings.ticket_show_phone ? business.phone : null,
     address: settings.ticket_show_address ? business.address : null,
+    bank: hasBank
+      ? { name: business.bank_name, account: business.bank_account, holder: business.bank_holder }
+      : null,
     showLogo: settings.ticket_show_logo && !!business.logo_path,
     folio: sale.folio,
     dateTime: formatDateTime(sale.sale_date),
@@ -126,6 +131,13 @@ export function renderTicketPdf(model: TicketModel, logoDataUrl?: string | null)
     center(model.businessName, 12, true);
     if (model.address) center(model.address, 8);
     if (model.phone) center(`Tel. ${model.phone}`, 8);
+    if (model.bank) {
+      y += 1;
+      center('Datos para transferencia', 7.5, true);
+      if (model.bank.name) center(`Banco: ${model.bank.name}`, 7.5);
+      if (model.bank.account) center(`Cuenta/Tarjeta: ${model.bank.account}`, 8, true);
+      if (model.bank.holder) center(`Titular: ${model.bank.holder}`, 7.5);
+    }
     y += 1;
     rule();
     row('Folio:', model.folio, 9, true);

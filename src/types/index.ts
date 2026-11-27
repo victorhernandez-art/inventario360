@@ -34,6 +34,9 @@ export interface Business {
   owner: string | null;
   phone: string | null;
   address: string | null;
+  bank_name: string | null;
+  bank_account: string | null;
+  bank_holder: string | null;
   logo_path: string | null;
   currency: string;
   status: Status;
@@ -48,6 +51,9 @@ export interface BusinessInput {
   owner?: string;
   phone?: string;
   address?: string;
+  bank_name?: string;
+  bank_account?: string;
+  bank_holder?: string;
   currency?: string;
   logo_path?: string | null;
 }

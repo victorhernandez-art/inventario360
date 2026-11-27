@@ -45,8 +45,13 @@ export default function Settings() {
         <h2>Negocio activo</h2>
         <div className="item-title" style={{ whiteSpace: 'normal' }}>{business.name}</div>
         <div className="item-sub" style={{ whiteSpace: 'normal' }}>{[business.owner, business.phone, business.address].filter(Boolean).join(' · ') || 'Sin datos adicionales'}</div>
+        {(business.bank_name || business.bank_account || business.bank_holder) && (
+          <div className="item-sub" style={{ whiteSpace: 'normal' }}>
+            Transferencia: {[business.bank_name, business.bank_account, business.bank_holder].filter(Boolean).join(' · ')}
+          </div>
+        )}
         <div className="item-sub">Moneda: {business.currency}</div>
-        <Button className="mt" variant="secondary" icon={<Edit3 size={18} />} onClick={() => navigate(`/businesses/${business.id}/edit`)}>Editar datos y logotipo</Button>
+        <Button className="mt" variant="secondary" icon={<Edit3 size={18} />} onClick={() => navigate(`/businesses/${business.id}/edit`)}>Editar datos, banco y logotipo</Button>
       </div>
 
       <div className="card">

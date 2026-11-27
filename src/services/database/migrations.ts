@@ -2,6 +2,7 @@ import type { SqlExecutor, Database } from './types';
 import m0001 from '../../../database/migrations/0001_initial.sql?raw';
 import m0002 from '../../../database/migrations/0002_credit.sql?raw';
 import m0003 from '../../../database/migrations/0003_customer_department.sql?raw';
+import m0004 from '../../../database/migrations/0004_business_bank.sql?raw';
 
 export interface Migration {
   version: number;
@@ -14,6 +15,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 1, name: 'initial', sql: m0001 },
   { version: 2, name: 'credit', sql: m0002 },
   { version: 3, name: 'customer_department', sql: m0003 },
+  { version: 4, name: 'business_bank', sql: m0004 },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
