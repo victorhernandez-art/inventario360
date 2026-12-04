@@ -6,7 +6,7 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   android: { allowMixedContent: false },
   plugins: {
-    SplashScreen: { launchShowDuration: 1200, backgroundColor: '#1558D6', showSpinner: false },
+    SplashScreen: { launchShowDuration: 350, backgroundColor: '#1558D6', showSpinner: false },
     CapacitorSQLite: { androidIsEncryption: false },
   },
 };

@@ -14,3 +14,5 @@ android/app/src/main/assets/public
 android/keystore.properties
 *.jks
 *.keystore
+
+APK/
