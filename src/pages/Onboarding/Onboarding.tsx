@@ -1,19 +1,36 @@
-import { useState } from 'react';
-import { ArrowRight, BarChart3, Boxes, Check, CloudOff, ScanLine, ShoppingCart, Sparkles, Store, WifiOff } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  BarChart3,
+  Boxes,
+  Camera,
+  Check,
+  CloudOff,
+  Image as ImageIcon,
+  Package,
+  ScanLine,
+  ShoppingCart,
+  Sparkles,
+  Store,
+  Trash2,
+  WifiOff,
+} from 'lucide-react';
 import { useApp } from '../../contexts/AppContext';
 import { createBusiness, setActiveBusinessId } from '../../services/business/businessService';
 import { createDemoBusiness } from '../../services/business/demoService';
 import { createProduct } from '../../services/products/productService';
+import { deleteMedia, pickPhoto, saveMedia, type PhotoSource } from '../../services/files/mediaService';
 import { APP_BRAND, APP_NAME, APP_SLOGAN } from '../../appInfo';
 import { parseMoney, parseQuantity } from '../../utils/money';
 import { Button } from '../../components/common/Button';
+import { Thumb } from '../../components/common/Thumb';
 import { MoneyField, NumberField, TextField } from '../../components/forms/Fields';
 
 type Step = 'welcome' | 'benefits' | 'business' | 'product' | 'done';
 const ORDER: Step[] = ['welcome', 'benefits', 'business', 'product', 'done'];
 
 export default function Onboarding() {
-  const { db, active, onboardingDone, reload, finishOnboarding, toast, reportError } = useApp();
+  const { db, files, active, onboardingDone, reload, finishOnboarding, toast, reportError } = useApp();
   const [step, setStep] = useState<Step>(active ? 'product' : onboardingDone ? 'business' : 'welcome');
   const [busy, setBusy] = useState(false);
 
@@ -21,21 +38,64 @@ export default function Onboarding() {
   const [owner, setOwner] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [logo, setLogo] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
 
   const [pName, setPName] = useState('');
   const [pPrice, setPPrice] = useState('');
   const [pCost, setPCost] = useState('');
   const [pStock, setPStock] = useState('');
-  const [pErrors, setPErrors] = useState<{ name?: string; price?: string; stock?: string }>({});
+  const [pMinStock, setPMinStock] = useState('5');
+  const [pImage, setPImage] = useState<string | null>(null);
+  const [pErrors, setPErrors] = useState<{ name?: string; price?: string; stock?: string; minStock?: string }>({});
+
+  const tempLogos = useRef<Set<string>>(new Set());
+  const tempPhotos = useRef<Set<string>>(new Set());
+  const bizSaved = useRef(false);
+  const prodSaved = useRef(false);
+
+  useEffect(
+    () => () => {
+      if (!bizSaved.current) for (const p of tempLogos.current) void deleteMedia(files, p);
+      if (!prodSaved.current) for (const p of tempPhotos.current) void deleteMedia(files, p);
+    },
+    [files],
+  );
 
   const index = ORDER.indexOf(step);
+
+  const chooseLogo = async (source: PhotoSource) => {
+    try {
+      const bytes = await pickPhoto(source, 512);
+      if (!bytes) return;
+      const path = await saveMedia(files, 'logos', bytes);
+      if (logo && tempLogos.current.has(logo)) await deleteMedia(files, logo);
+      tempLogos.current.add(path);
+      setLogo(path);
+    } catch (err) {
+      reportError(err, 'onboarding-logo');
+    }
+  };
+
+  const chooseProductPhoto = async (source: PhotoSource) => {
+    try {
+      const bytes = await pickPhoto(source, 900);
+      if (!bytes) return;
+      const path = await saveMedia(files, 'products', bytes);
+      if (pImage && tempPhotos.current.has(pImage)) await deleteMedia(files, pImage);
+      tempPhotos.current.add(path);
+      setPImage(path);
+    } catch (err) {
+      reportError(err, 'onboarding-product-photo');
+    }
+  };
 
   const createFirstBusiness = async () => {
     if (!name.trim()) return setNameError('Escribe el nombre de tu negocio.');
     setBusy(true);
     try {
-      const b = await createBusiness(db, { name, owner, phone, address });
+      const b = await createBusiness(db, { name, owner, phone, address, logo_path: logo });
+      bizSaved.current = true;
       await setActiveBusinessId(db, b.id);
       await reload();
       setStep('product');
@@ -66,12 +126,23 @@ export default function Onboarding() {
     const price = parseMoney(pPrice);
     if (price === null) errors.price = 'Captura un precio de venta válido.';
     const stock = pStock.trim() ? parseQuantity(pStock) : 0;
-    if (stock === null || (stock !== null && !Number.isInteger(stock))) errors.stock = 'Captura una cantidad entera.';
+    if (stock === null || !Number.isInteger(stock) || stock < 0) errors.stock = 'Captura una cantidad entera.';
+    const minStock = pMinStock.trim() ? parseQuantity(pMinStock) : 5;
+    if (minStock === null || !Number.isInteger(minStock) || minStock < 0) errors.minStock = 'Captura un mínimo entero.';
     setPErrors(errors);
     if (Object.keys(errors).length > 0 || !active) return;
     setBusy(true);
     try {
-      await createProduct(db, active.id, { name: pName, cost_price: parseMoney(pCost) ?? 0, sale_price: price ?? 0, stock: stock ?? 0, min_stock: 5, unit: 'piece' });
+      await createProduct(db, active.id, {
+        name: pName,
+        cost_price: parseMoney(pCost) ?? 0,
+        sale_price: price ?? 0,
+        stock: stock ?? 0,
+        min_stock: minStock ?? 5,
+        unit: 'piece',
+        image_path: pImage,
+      });
+      prodSaved.current = true;
       setStep('done');
     } catch (err) {
       reportError(err, 'onboarding-product');
@@ -127,7 +198,18 @@ export default function Onboarding() {
       {step === 'business' && (
         <>
           <h1 style={{ fontSize: 24, marginBottom: 4 }}>Tu negocio</h1>
-          <p className="muted" style={{ marginBottom: 16 }}>Solo el nombre es obligatorio. Podrás editar el resto cuando quieras.</p>
+          <p className="muted" style={{ marginBottom: 14 }}>Solo el nombre es obligatorio. Podrás editar el resto cuando quieras.</p>
+          <div className="card" style={{ marginBottom: 14 }}>
+            <div className="field-label" style={{ marginBottom: 8 }}>Logotipo del negocio (opcional)</div>
+            <div className="row">
+              <Thumb path={logo} large fallback={<Store size={32} />} />
+              <div className="stack grow">
+                <Button small variant="secondary" icon={<ImageIcon size={18} />} onClick={() => chooseLogo('gallery')}>Elegir logotipo</Button>
+                <Button small variant="outline" icon={<Camera size={18} />} onClick={() => chooseLogo('camera')}>Tomar foto</Button>
+                {logo && <Button small variant="danger-soft" icon={<Trash2 size={18} />} onClick={() => setLogo(null)}>Quitar logotipo</Button>}
+              </div>
+            </div>
+          </div>
           <TextField label="Nombre del negocio *" value={name} onChange={(v) => { setName(v); setNameError(null); }} error={nameError} placeholder="Ej. Mi Papelería" maxLength={80} />
           <TextField label="Propietario" value={owner} onChange={setOwner} maxLength={80} />
           <TextField label="Teléfono" value={phone} onChange={setPhone} inputMode="tel" maxLength={25} />
@@ -145,13 +227,27 @@ export default function Onboarding() {
       {step === 'product' && (
         <>
           <h1 style={{ fontSize: 24, marginBottom: 4 }}>Tu primer producto</h1>
-          <p className="muted" style={{ marginBottom: 16 }}>Este paso es opcional. Puedes registrar más productos después, con fotografía y códigos.</p>
-          <TextField label="Nombre del producto *" value={pName} onChange={setPName} error={pErrors.name} maxLength={120} />
+          <p className="muted" style={{ marginBottom: 14 }}>Este paso es opcional. Puedes registrar más productos después con códigos de barras o QR.</p>
+          <div className="card" style={{ marginBottom: 14 }}>
+            <div className="field-label" style={{ marginBottom: 8 }}>Foto del producto (opcional)</div>
+            <div className="row">
+              <Thumb path={pImage} large fallback={<Package size={32} />} />
+              <div className="stack grow">
+                <Button small variant="secondary" icon={<ImageIcon size={18} />} onClick={() => chooseProductPhoto('gallery')}>Elegir foto</Button>
+                <Button small variant="outline" icon={<Camera size={18} />} onClick={() => chooseProductPhoto('camera')}>Tomar foto</Button>
+                {pImage && <Button small variant="danger-soft" icon={<Trash2 size={18} />} onClick={() => setPImage(null)}>Quitar foto</Button>}
+              </div>
+            </div>
+          </div>
+          <TextField label="Nombre del producto *" value={pName} onChange={setPName} error={pErrors.name} placeholder="Ej. Papas naturales" maxLength={120} />
           <div className="row" style={{ alignItems: 'flex-start' }}>
             <div className="grow"><MoneyField label="Precio de venta *" value={pPrice} onChange={setPPrice} error={pErrors.price} /></div>
             <div className="grow"><MoneyField label="Precio de compra" value={pCost} onChange={setPCost} /></div>
           </div>
-          <NumberField label="Existencia inicial" value={pStock} onChange={setPStock} error={pErrors.stock} placeholder="0" />
+          <div className="row" style={{ alignItems: 'flex-start' }}>
+            <div className="grow"><NumberField label="Stock inicial (existencia)" value={pStock} onChange={setPStock} error={pErrors.stock} placeholder="Ej. 10" /></div>
+            <div className="grow"><NumberField label="Stock mínimo (alerta)" value={pMinStock} onChange={setPMinStock} error={pErrors.minStock} placeholder="5" /></div>
+          </div>
           <div style={{ flex: 1 }} />
           <Button block loading={busy} icon={<Check size={20} />} onClick={saveProduct}>Guardar producto</Button>
           <Button block variant="ghost" className="mt" onClick={() => setStep('done')}>Omitir por ahora</Button>
