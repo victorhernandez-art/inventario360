@@ -1,7 +1,7 @@
 {
   "name": "inventario360",
   "private": true,
-  "version": "1.1.8",
+  "version": "1.1.9",
   "description": "INVENTARIO 360 - Solución Digital 360",
   "type": "module",
   "scripts": {

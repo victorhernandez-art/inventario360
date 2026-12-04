@@ -9,6 +9,7 @@ import { BottomNav, TopBar } from './components/common/Layout';
 import { LaunchSplash } from './components/common/LaunchSplash';
 import { UpdateBanner } from './components/common/UpdateBanner';
 import { cleanTempExports } from './services/files/shareService';
+import { sendUsagePing } from './services/telemetry/pingService';
 const Dashboard = lazy(() => import('./pages/Dashboard/Dashboard'));
 const Products = lazy(() => import('./pages/Products/Products'));
 const ProductForm = lazy(() => import('./pages/Products/ProductForm'));
@@ -98,6 +99,14 @@ function Gate() {
   const { active, onboardingDone } = useApp();
   useEffect(() => {
     void cleanTempExports();
+    void sendUsagePing();
+    if (!Capacitor.isNativePlatform()) return;
+    const handle = CapApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) void sendUsagePing();
+    });
+    return () => {
+      void handle.then((h) => h.remove());
+    };
   }, []);
   return (
     <>
