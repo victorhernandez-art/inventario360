@@ -1,15 +1,17 @@
-import { Suspense, lazy, useEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
+import { Lock, MessageSquare, RefreshCw } from 'lucide-react';
 import { AppProvider, useApp } from './contexts/AppContext';
 import { CartProvider } from './contexts/CartContext';
 import { runTopBackHandler } from './hooks/useBackHandler';
 import { BottomNav, TopBar } from './components/common/Layout';
+import { Button } from './components/common/Button';
 import { LaunchSplash } from './components/common/LaunchSplash';
 import { UpdateBanner } from './components/common/UpdateBanner';
 import { cleanTempExports } from './services/files/shareService';
-import { sendUsagePing } from './services/telemetry/pingService';
+import { getInstallId, getStoredBlockState, sendUsagePing, type BlockState } from './services/telemetry/pingService';
 const Dashboard = lazy(() => import('./pages/Dashboard/Dashboard'));
 const Products = lazy(() => import('./pages/Products/Products'));
 const ProductForm = lazy(() => import('./pages/Products/ProductForm'));
@@ -95,19 +97,69 @@ function Shell() {
   );
 }
 
+function BlockedScreen({ message, onRetry, checking }: { message: string; onRetry: () => void; checking: boolean }) {
+  const shortId = getInstallId().slice(0, 8);
+  const waText = encodeURIComponent(`Hola, mi app INVENTARIO 360 (ID ${shortId}) aparece suspendida y quisiera reactivarla.`);
+  return (
+    <div className="splash" style={{ padding: 24 }}>
+      <div className="card" style={{ maxWidth: 360, width: '100%', textAlign: 'center', color: 'var(--text)' }}>
+        <div style={{ width: 64, height: 64, borderRadius: 20, background: '#fee2e2', color: '#dc2626', display: 'grid', placeItems: 'center', margin: '0 auto 14px' }}>
+          <Lock size={30} />
+        </div>
+        <h2 style={{ margin: '0 0 8px' }}>Acceso suspendido</h2>
+        <p className="muted" style={{ marginBottom: 14, lineHeight: 1.45 }}>{message}</p>
+        <div className="small muted" style={{ fontFamily: 'monospace', marginBottom: 16 }}>ID de dispositivo: {shortId}</div>
+        <div className="stack">
+          <a
+            href={`https://wa.me/529611209361?text=${waText}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn green block"
+            style={{ textDecoration: 'none' }}
+          >
+            <MessageSquare size={18} /> Contactar por WhatsApp
+          </a>
+          <Button block variant="secondary" icon={<RefreshCw size={18} />} loading={checking} onClick={onRetry}>
+            Verificar estado
+          </Button>
+        </div>
+        <p className="muted small" style={{ marginTop: 12 }}>Tus datos locales siguen guardados de forma segura en tu teléfono.</p>
+      </div>
+    </div>
+  );
+}
+
 function Gate() {
   const { active, onboardingDone } = useApp();
+  const [blockState, setBlockState] = useState<BlockState>(() => getStoredBlockState());
+  const [checking, setChecking] = useState(false);
+
+  const checkPing = async (force = false) => {
+    setChecking(true);
+    try {
+      const res = await sendUsagePing({ force });
+      if (res) setBlockState(res);
+    } finally {
+      setChecking(false);
+    }
+  };
+
   useEffect(() => {
     void cleanTempExports();
-    void sendUsagePing();
+    void checkPing(false);
     if (!Capacitor.isNativePlatform()) return;
     const handle = CapApp.addListener('appStateChange', ({ isActive }) => {
-      if (isActive) void sendUsagePing();
+      if (isActive) void checkPing(false);
     });
     return () => {
       void handle.then((h) => h.remove());
     };
   }, []);
+
+  if (blockState.blocked) {
+    return <BlockedScreen message={blockState.message} checking={checking} onRetry={() => void checkPing(true)} />;
+  }
+
   return (
     <>
       {!onboardingDone || !active ? <Onboarding /> : <Shell />}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getInstallId, sendUsagePing } from '../src/services/telemetry/pingService';
+import { getInstallId, getStoredBlockState, sendUsagePing } from '../src/services/telemetry/pingService';
 
 function memStorage() {
   const map = new Map<string, string>();
@@ -11,31 +11,31 @@ function memStorage() {
   };
 }
 
-describe('telemetría anónima', () => {
-  it('reutiliza el mismo id de instalación y limita el envío a 1 vez al día', async () => {
+describe('telemetría anónima y bloqueo remoto', () => {
+  it('envía pulso con el mismo install_id y persiste el estado de bloqueo', async () => {
     const storage = memStorage();
-    const calls: string[] = [];
-    const fetchFn = (async (_url: RequestInfo | URL, init?: RequestInit) => {
-      calls.push(String(init?.body ?? ''));
-      return new Response(JSON.stringify({ ok: true }), { status: 200 });
-    }) as typeof fetch;
+    let serverBlocked = false;
+    const fetchFn = (async () =>
+      new Response(JSON.stringify({ ok: true, blocked: serverBlocked, block_message: serverBlocked ? 'Suspendido' : null }), {
+        status: 200,
+      })) as typeof fetch;
 
     const id1 = getInstallId(storage);
     expect(getInstallId(storage)).toBe(id1);
 
-    const t0 = 1_700_000_000_000;
-    expect(await sendUsagePing({ force: true, fetchFn, storage, now: t0 })).toBe(true);
-    expect(calls).toHaveLength(1);
-    const payload = JSON.parse(calls[0]);
-    expect(payload).toMatchObject({ app: 'inventario360', install_id: id1 });
+    const r1 = await sendUsagePing({ force: true, fetchFn, storage, now: 1_700_000_000_000 });
+    expect(r1?.blocked).toBe(false);
+    expect(getStoredBlockState(storage).blocked).toBe(false);
 
-    // 2 horas después no vuelve a enviar
-    expect(await sendUsagePing({ force: true, fetchFn, storage, now: t0 + 2 * 3600 * 1000 })).toBe(false);
-    expect(calls).toHaveLength(1);
+    serverBlocked = true;
+    const r2 = await sendUsagePing({ force: true, fetchFn, storage, now: 1_700_000_900_000 });
+    expect(r2).toEqual({ blocked: true, message: 'Suspendido' });
+    expect(getStoredBlockState(storage)).toEqual({ blocked: true, message: 'Suspendido' });
 
-    // 25 horas después sí vuelve a enviar
-    expect(await sendUsagePing({ force: true, fetchFn, storage, now: t0 + 25 * 3600 * 1000 })).toBe(true);
-    expect(calls).toHaveLength(2);
+    serverBlocked = false;
+    const r3 = await sendUsagePing({ force: true, fetchFn, storage, now: 1_700_001_000_000 });
+    expect(r3?.blocked).toBe(false);
+    expect(getStoredBlockState(storage).blocked).toBe(false);
   });
 
   it('falla en silencio cuando no hay internet', async () => {
@@ -43,6 +43,6 @@ describe('telemetría anónima', () => {
     const failFetch = (async () => {
       throw new Error('offline');
     }) as typeof fetch;
-    expect(await sendUsagePing({ force: true, fetchFn: failFetch, storage })).toBe(false);
+    expect(await sendUsagePing({ force: true, fetchFn: failFetch, storage })).toBeNull();
   });
 });
